@@ -1,0 +1,100 @@
+// =============================================
+// Prisma Schema — Hub Arrematação
+// =============================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================
+// Modelo: Usuário
+// =============================================
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // Relações
+  properties   Property[]
+  favorites    Favorite[]
+
+  @@map("users")
+}
+
+// =============================================
+// Modelo: Imóvel (dados extraídos do leilão)
+// =============================================
+model Property {
+  id               String    @id @default(cuid())
+  userId           String
+  url              String    // URL original do anúncio
+  domain           String    // Domínio fonte (ex: megaleiloes.com.br)
+  title            String    // Título do imóvel
+  location         String?   // Endereço completo
+  city             String?   // Cidade
+  state            String?   // Estado (UF)
+  description      String?   @db.Text // Descrição do imóvel
+  appraisalValue   Float?    // Valor de avaliação
+  minimumBid       Float?    // Valor mínimo / lance inicial
+  auctionDate      DateTime? // Data do leilão
+  auctionDateStr   String?   // Data do leilão como string (para exibição)
+  occupationStatus String?   // Ocupado / Desocupado / Não informado
+  imageUrl         String?   // URL da imagem principal
+  propertyType     String?   // Tipo: Casa, Apartamento, Terreno, etc.
+  rawData          Json?     // Dados brutos do scraping (backup)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relações
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis  Analysis?
+  favorites Favorite[]
+
+  @@map("properties")
+}
+
+// =============================================
+// Modelo: Análise (métricas calculadas)
+// =============================================
+model Analysis {
+  id              String   @id @default(cuid())
+  propertyId      String   @unique
+  discountPercent Float    // Desconto em %
+  estimatedROI    Float    // ROI estimado em %
+  score           String   // GREEN, YELLOW, RED
+  scoreLabel      String?  // Texto: "Boa Oportunidade", "Moderado", "Alto Risco"
+  notes           String?  @db.Text // Notas adicionais
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relações
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@map("analyses")
+}
+
+// =============================================
+// Modelo: Favoritos
+// =============================================
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  // Relações
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  // Restrição: cada usuário só pode favoritar um imóvel uma vez
+  @@unique([userId, propertyId])
+  @@map("favorites")
+}
