@@ -1,84 +1,48 @@
 // =============================================
-// Router de Scrapers
-// Detecta o domínio e direciona para o parser correto
-// Estrutura modular: adicione novos scrapers facilmente
+// Registro de Scrapers v2.0
+// Orquestra qual scraper usar com base na URL
 // =============================================
 
-import { scrapeMegaLeiloes } from './megaLeiloes';
 import { scrapeGeneric } from './generic';
+import { scrapeZuk } from './zuk';
+import { scrapeMegaLeiloes } from './megaleiloes';
 
 /**
- * Mapa de scrapers registrados
- * Chave: substring do domínio
- * Valor: função de scraping
- */
-const SCRAPERS = {
-  'megaleiloes': scrapeMegaLeiloes,
-  'mega-leiloes': scrapeMegaLeiloes,
-  // Adicione novos scrapers aqui:
-  // 'zukerman': scrapeZukerman,
-  // 'sodresantoro': scrapeSodreSantoro,
-  // 'lancenoleilao': scrapeLanceNoLeilao,
-};
-
-/**
- * Detecta o domínio de uma URL e retorna a chave do scraper correspondente
+ * Orquestrador de Scraping
  * @param {string} url - URL do imóvel
- * @returns {{ domain: string, scraperKey: string|null }}
- */
-export function detectDomain(url) {
-  try {
-    const urlObj = new URL(url);
-    const hostname = urlObj.hostname.toLowerCase();
-
-    // Procura correspondência no mapa de scrapers
-    for (const key of Object.keys(SCRAPERS)) {
-      if (hostname.includes(key)) {
-        return { domain: hostname, scraperKey: key };
-      }
-    }
-
-    return { domain: hostname, scraperKey: 'generic' };
-  } catch {
-    return { domain: 'unknown', scraperKey: 'generic' };
-  }
-}
-
-/**
- * Lista os sites suportados nativamente
- * @returns {string[]} Nomes dos sites suportados
- */
-export function getSupportedSites() {
-  return Object.keys(SCRAPERS);
-}
-
-/**
- * Executa o scraping da URL usando o parser apropriado
- * @param {string} url - URL do imóvel em leilão
- * @returns {Promise<object>} Dados brutos extraídos
- * @throws {Error} Se a URL for inválida ou ocorrer erro
+ * @returns {Promise<object>} Dados brutos do imóvel
  */
 export async function scrapeProperty(url) {
-  // Valida URL
-  if (!url || typeof url !== 'string') {
-    throw new Error('URL inválida');
-  }
-
-  // Detecta o domínio
-  const { domain, scraperKey } = detectDomain(url);
-
-  // Executa o scraper correspondente (ou genérico se não achou)
-  const scraperFn = scraperKey === 'generic' ? scrapeGeneric : SCRAPERS[scraperKey];
+  const urlObj = new URL(url);
+  const hostname = urlObj.hostname.toLowerCase();
+  
+  let rawData = null;
 
   try {
-    const rawData = await scraperFn(url);
-    return {
-      ...rawData,
-      domain,
-      sourceUrl: url,
-    };
+    // 1. Tenta scrapers especializados
+    if (hostname.includes('portalzuk.com.br')) {
+      console.log('[Scraper] Usando scraper especializado: ZUK');
+      rawData = await scrapeZuk(url);
+    } 
+    else if (hostname.includes('megaleiloes.com.br')) {
+      console.log('[Scraper] Usando scraper especializado: MEGA LEILÕES');
+      rawData = await scrapeMegaLeiloes(url);
+    }
+    
+    // 2. Fallback para Scraper Genérico com IA
+    if (!rawData || !rawData.title) {
+      console.log('[Scraper] Usando fallback: GENERIC IA');
+      rawData = await scrapeGeneric(url);
+    }
+
+    // Garante que o domínio esteja presente
+    rawData.domain = hostname;
+    
+    return rawData;
   } catch (error) {
-    throw new Error(`Erro ao analisar ${domain}: ${error.message}`);
+    console.error(`[Scraper Index] Erro ao processar URL ${url}:`, error);
+    // Se tudo falhar, tenta o genérico uma última vez ou propaga o erro
+    if (rawData) return rawData; 
+    return await scrapeGeneric(url);
   }
 }
-

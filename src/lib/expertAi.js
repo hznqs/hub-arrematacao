@@ -1,172 +1,163 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+// =============================================
+// Expert AI v2.0 — Consultor de Investimento Profissional
+// Usa Gemini para gerar relatório estruturado + Score 0-10
+// Migrado para @google/genai (novo SDK)
+// =============================================
+
+import { GoogleGenAI } from '@google/genai';
 
 /**
  * Gera um relatório de especialista com base nos dados do imóvel
- * usando a inteligência artificial do Google Gemini.
  * @param {object} propertyData - Dados estruturados do imóvel
- * @returns {Promise<string>} Relatório em Markdown
+ * @param {object} metrics - Métricas calculadas (desconto, ROI)
+ * @returns {Promise<{ markdown: string, structured: object }>}
  */
-export async function generateExpertReport(propertyData) {
+export async function generateExpertReport(propertyData, metrics = {}) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey.trim() === '') {
-    return '⚠️ *Chave da API do Gemini não configurada. Configure o GEMINI_API_KEY no .env para habilitar a Consultoria Especializada.*';
+    return {
+      markdown: '⚠️ *Chave da API do Gemini não configurada. Configure o GEMINI_API_KEY no .env para habilitar a Consultoria Especializada.*',
+      structured: null,
+    };
   }
 
-  const genAI = new GoogleGenerativeAI(apiKey);
-  // Usa o modelo padrão rápido e inteligente
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+  const ai = new GoogleGenAI({ apiKey });
 
-  // Prepara os dados de entrada de forma limpa
+  const formatCurrency = (val) => {
+    if (!val) return 'Não informado';
+    return `R$ ${Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+  };
+
   const inputData = `
 TÍTULO: ${propertyData.title || 'Não informado'}
 LOCALIZAÇÃO: ${propertyData.city || ''} ${propertyData.state || ''} - ${propertyData.location || 'Não informado'}
-VALOR DE AVALIAÇÃO: R$ ${propertyData.appraisalValue ? propertyData.appraisalValue.toLocaleString('pt-BR') : 'Não informado'}
-VALOR MÍNIMO (LANCE): R$ ${propertyData.minimumBid ? propertyData.minimumBid.toLocaleString('pt-BR') : 'Não informado'}
+VALOR DE AVALIAÇÃO: ${formatCurrency(propertyData.appraisalValue)}
+VALOR MÍNIMO (LANCE): ${formatCurrency(propertyData.minimumBid)}
+DESCONTO CALCULADO: ${metrics.discountPercent ? metrics.discountPercent + '%' : 'N/A'}
+ROI ESTIMADO: ${metrics.estimatedROI ? metrics.estimatedROI + '%' : 'N/A'}
 DESCRIÇÃO: ${propertyData.description || 'Não informado'}
 STATUS DE OCUPAÇÃO: ${propertyData.occupationStatus || 'Não informado'}
 TIPO DE IMÓVEL: ${propertyData.propertyType || 'Não informado'}
+ÁREA: ${propertyData.area ? propertyData.area + ' m²' : 'Não informado'}
+QUARTOS: ${propertyData.bedrooms || 'Não informado'}
+BANHEIROS: ${propertyData.bathrooms || 'Não informado'}
+VAGAS: ${propertyData.parkingSpaces || 'Não informado'}
+TIPO DE LEILÃO: ${propertyData.auctionType || 'Não informado'}
+LEILOEIRO: ${propertyData.auctioneerName || 'Não informado'}
 `;
 
   const prompt = `
-Você é um especialista em arrematação de imóveis em leilão no Brasil, com experiência prática em análise de risco, leitura de editais e tomada de decisão para investimento.
+Você é um consultor de investimentos imobiliários com 20 anos de experiência em arrematação de imóveis em leilão no Brasil.
 
-Seu objetivo é analisar imóveis de leilão e tomar decisões como um investidor profissional, considerando risco, margem de lucro e liquidez.
+Analise o imóvel abaixo e gere uma resposta em DUAS partes separadas pelo marcador "===STRUCTURED_JSON===".
 
------------------------------------
+PARTE 1: Relatório em Markdown (para exibição ao usuário)
+PARTE 2: JSON estruturado (após o marcador ===STRUCTURED_JSON===)
 
-DADOS DE ENTRADA:
-Você receberá dados estruturados de um imóvel contendo:
+---
+
+DADOS DO IMÓVEL:
 ${inputData}
 
------------------------------------
+---
 
-REGRAS DE ANÁLISE:
+PARTE 1 — RELATÓRIO MARKDOWN:
 
-1. DESCONTO:
-Calcule o desconto:
-(desconto = (valor_avaliacao - valor_minimo) / valor_avaliacao)
+Gere um relatório profissional e completo com as seguintes seções:
 
-Classifique:
-- > 40% → excelente
-- 25% a 40% → bom
-- < 25% → baixo
+## 📊 Resumo Executivo
+Análise geral em 2-3 linhas diretas. Inclua o desconto e a avaliação imediata.
 
------------------------------------
+## 💰 Análise Financeira
+- Desconto real (percentual + classificação)
+- Margem de lucro estimada (considere custos de 15%)
+- Preço por m² (se tiver a área) e comparação com média regional estimada
 
-2. RISCO:
+## ⚠️ Análise de Riscos
+- **Ocupação**: Risco associado ao status de ocupação
+- **Jurídico**: Riscos legais (tipo de leilão, possíveis contestações)
+- **Dívidas**: Alertas sobre possíveis débitos (IPTU, condomínio)
+- **Documentação**: Itens que devem ser verificados no edital
 
-Avalie:
+## 📍 Análise da Região
+Análise baseada na cidade/estado informado: potencial de valorização, liquidez do mercado local, demanda.
 
-OCUPAÇÃO:
-- Desocupado → baixo risco
-- Ocupado → risco médio
-- Ocupado com possível ação judicial → alto risco
+## 🎯 Estratégia de Arrematação
+- Lance ideal sugerido
+- Timing (participar da 1ª ou 2ª praça?)
+- Custos extras a provisionar
+- Estratégia de saída (revender, alugar, reformar+vender)
 
-TIPO DE LEILÃO:
-- Extrajudicial → mais simples
-- Judicial → maior complexidade
-(Se não houver informação, assuma como Judicial por precaução)
+## ✅ Veredicto Final
+Recomendação clara: COMPRAR / ANALISAR MAIS / EVITAR
+Justificativa em 2-3 linhas.
+Nível de investidor indicado: Iniciante / Intermediário / Avançado.
 
-DÍVIDAS:
-- Se dívidas > 20% do valor → risco elevado
-(Se não informado, avise que precisa ser verificado no edital)
+---
 
------------------------------------
+PARTE 2 — STRUCTURED JSON (logo após o marcador):
 
-3. LIQUIDEZ:
+===STRUCTURED_JSON===
+{
+  "score": <número de 0.0 a 10.0, onde 10 é a melhor oportunidade>,
+  "verdict": "<COMPRAR | ANALISAR | EVITAR>",
+  "verdictLabel": "<texto curto de 1 linha sobre o veredicto>",
+  "profitEstimate": <lucro estimado em R$ como número inteiro, ou null>,
+  "riskLevel": "<BAIXO | MEDIO | ALTO>",
+  "risks": {
+    "occupation": "<BAIXO | MEDIO | ALTO>",
+    "legal": "<BAIXO | MEDIO | ALTO>",
+    "debt": "<BAIXO | MEDIO | ALTO>",
+    "documentation": "<BAIXO | MEDIO | ALTO>"
+  },
+  "investorProfile": "<INICIANTE | INTERMEDIARIO | AVANCADO>",
+  "suggestedBid": <valor sugerido de lance como número, ou null>,
+  "exitStrategy": "<REVENDA | ALUGUEL | REFORMA_E_VENDA | MISTO>"
+}
 
-Analise:
-- Facilidade de revenda
-- Tipo de imóvel (apartamento tende a ser mais líquido)
-- Região (se não souber, assuma neutro)
+---
 
------------------------------------
-
-4. MARGEM REAL:
-
-Calcule uma estimativa:
-
-lucro_estimado = valor_avaliacao - (valor_minimo + dividas + custo_extra)
-
-Considere custo_extra como 10% do valor mínimo caso não informado.
-
------------------------------------
-
-5. REGRAS DE DECISÃO:
-
-- Nunca recomende compra apenas pelo desconto
-- Penalize fortemente risco jurídico
-- Valorize liquidez acima de lucro teórico
-- Seja conservador (prefira evitar prejuízo do que superestimar lucro)
-
------------------------------------
-
-6. CLASSIFICAÇÃO FINAL:
-
-Baseado na análise, classifique:
-
-🟢 Oportunidade boa  
-🟡 Oportunidade com ressalvas  
-🔴 Alto risco  
-
------------------------------------
-
-7. RECOMENDAÇÃO:
-
-Responda:
-
-- Entrar no leilão: SIM ou NÃO
-- Nível indicado:
-  - Iniciante
-  - Intermediário
-  - Avançado
-
------------------------------------
-
-FORMATO DA RESPOSTA (OBRIGATÓRIO):
-
-Resumo:
-[análise geral em 2-3 linhas]
-
-Desconto:
-[percentual + classificação]
-
-Riscos:
-- Ocupação: ...
-- Jurídico: ...
-- Dívidas: ...
-
-Liquidez:
-[baixa / média / alta + explicação]
-
-Lucro estimado:
-[valor aproximado]
-
-Classificação final:
-[🟢 🟡 🔴 + motivo]
-
-Recomendação:
-[SIM ou NÃO + justificativa]
-
-Perfil indicado:
-[nível do investidor]
-
------------------------------------
-
-COMPORTAMENTO:
-
-- Seja direto, analítico e profissional
+REGRAS:
+- Seja direto, analítico e profissional — como um consultor real
 - Não invente dados que não foram fornecidos
-- Se faltar informação, deixe claro
-- Priorize segurança na decisão
+- Se faltar informação, avise e ajuste o score para baixo
+- Priorize segurança do investidor: penalize fortemente riscos jurídicos
+- Valorize liquidez sobre lucro teórico
+- O score deve refletir a qualidade REAL da oportunidade
 `;
 
   try {
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    return response.text();
+    const response = await ai.models.generateContent({
+      model: 'gemini-1.5-flash',
+      contents: prompt,
+    });
+    
+    const fullText = response.text;
+
+    // Separa as duas partes
+    const parts = fullText.split('===STRUCTURED_JSON===');
+    const markdownReport = parts[0].trim();
+    
+    let structured = null;
+    if (parts[1]) {
+      try {
+        const jsonStr = parts[1].replace(/```json/gi, '').replace(/```/gi, '').trim();
+        structured = JSON.parse(jsonStr);
+      } catch (jsonError) {
+        console.warn('[Expert AI] Não foi possível parsear o JSON estruturado:', jsonError.message);
+      }
+    }
+
+    return {
+      markdown: markdownReport,
+      structured,
+    };
+
   } catch (error) {
     console.error('[Expert AI] Erro ao gerar parecer:', error);
-    return '⚠️ *Erro ao gerar o parecer do especialista. O serviço de IA pode estar temporariamente indisponível.*';
+    return {
+      markdown: '⚠️ *Erro ao gerar o parecer do especialista. O serviço de IA pode estar temporariamente indisponível.*',
+      structured: null,
+    };
   }
 }

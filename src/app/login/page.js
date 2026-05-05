@@ -81,7 +81,7 @@ export default function LoginPage() {
                   onChange={handleChange}
                   placeholder="seu@email.com"
                   disabled={loading}
-                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50"
+                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm text-obsidian-950 placeholder:text-surface-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50 bg-white"
                 />
               </div>
             </div>
@@ -100,7 +100,7 @@ export default function LoginPage() {
                   onChange={handleChange}
                   placeholder="••••••••"
                   disabled={loading}
-                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50"
+                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm text-obsidian-950 placeholder:text-surface-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50 bg-white"
                 />
               </div>
             </div>

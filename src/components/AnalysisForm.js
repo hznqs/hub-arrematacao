@@ -85,7 +85,7 @@ export default function AnalysisForm({ onAnalysisComplete }) {
             placeholder="Cole o link de qualquer leilão aqui (ex: portalzuk, megaleiloes...)"
             disabled={loading}
             className={`
-              w-full pl-12 pr-4 py-4 rounded-xl border-2 text-sm
+              w-full pl-12 pr-4 py-4 rounded-xl border-2 text-sm text-obsidian-950
               transition-all duration-200 outline-none
               ${error
                 ? 'border-red-300 focus:border-red-500 bg-red-50/50'

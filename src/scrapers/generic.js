@@ -1,15 +1,15 @@
 // =============================================
-// Parser Genérico (Fallback com IA)
-// Usa Puppeteer para capturar o texto e Gemini para extração inteligente
+// Parser Genérico v2.0 (Fallback com IA)
+// Usa Puppeteer para capturar + Gemini para extração inteligente
+// Migrado para @google/genai (novo SDK)
 // =============================================
 
 import puppeteer from 'puppeteer';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI } from '@google/genai';
 
 export async function scrapeGeneric(url) {
-  console.log(`[Generic Scraper] Iniciando extração inteligente para: ${url}`);
+  console.log(`[Generic Scraper v2] Iniciando extração inteligente para: ${url}`);
   
-  // 1. Verificar se a chave da API existe
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey.trim() === '') {
     throw new Error('Chave da API do Gemini não configurada no .env. Configure GEMINI_API_KEY para usar o scraper genérico.');
@@ -26,27 +26,61 @@ export async function scrapeGeneric(url) {
   );
 
   let rawText = '';
-  let coverImage = null;
+  let allImages = [];
   let pageTitle = '';
+  let metaData = {};
 
   try {
-    // 2. Navegar e capturar conteúdo bruto
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
 
     pageTitle = await page.title();
 
-    // Remove elementos inúteis para limpar o texto e economizar tokens da IA
+    // Captura meta tags para fallback inteligente
+    metaData = await page.evaluate(() => {
+      const getMeta = (name) => {
+        const el = document.querySelector(`meta[property="${name}"], meta[name="${name}"]`);
+        return el ? el.getAttribute('content') : null;
+      };
+      return {
+        ogTitle: getMeta('og:title'),
+        ogDescription: getMeta('og:description'),
+        ogImage: getMeta('og:image'),
+        description: getMeta('description'),
+      };
+    });
+
+    // Remove elementos inúteis para limpar o texto
     await page.evaluate(() => {
-      const elementsToRemove = document.querySelectorAll('script, style, noscript, nav, footer, iframe, svg');
-      elementsToRemove.forEach(el => el.remove());
+      const selectorsToRemove = [
+        'script', 'style', 'noscript', 'nav', 'footer', 'iframe', 'svg',
+        'header', 'aside', '[class*="cookie"]', '[class*="banner"]',
+        '[class*="popup"]', '[class*="modal"]', '[class*="newsletter"]',
+        '[class*="social"]', '[id*="cookie"]', '[id*="banner"]',
+      ];
+      selectorsToRemove.forEach(selector => {
+        try {
+          document.querySelectorAll(selector).forEach(el => el.remove());
+        } catch (e) { /* ignore invalid selectors */ }
+      });
     });
 
     rawText = await page.evaluate(() => document.body.innerText);
 
-    coverImage = await page.evaluate(() => {
+    // Captura múltiplas imagens (não só uma)
+    allImages = await page.evaluate(() => {
       const imgs = Array.from(document.querySelectorAll('img'));
-      const validImgs = imgs.filter(img => img.width > 200 && img.height > 150 && img.src && !img.src.includes('logo'));
-      return validImgs.length > 0 ? validImgs[0].src : null;
+      return imgs
+        .filter(img => {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          const src = img.src || '';
+          return w > 150 && h > 100 && src.startsWith('http')
+            && !src.includes('logo') && !src.includes('icon')
+            && !src.includes('banner') && !src.includes('avatar')
+            && !src.includes('pixel') && !src.includes('tracking');
+        })
+        .map(img => img.src)
+        .slice(0, 10); // Máximo 10 imagens
     });
 
   } catch (error) {
@@ -56,15 +90,19 @@ export async function scrapeGeneric(url) {
     await browser.close();
   }
 
-  // 3. Chamar a IA (Gemini) para estruturar os dados
-  console.log('[Generic Scraper] Chamando Gemini API para processar texto...');
+  // Adiciona og:image se existir
+  if (metaData.ogImage && !allImages.includes(metaData.ogImage)) {
+    allImages.unshift(metaData.ogImage);
+  }
+
+  // Chamar a IA (Gemini) para estruturar os dados
+  console.log('[Generic Scraper v2] Chamando Gemini API para processar texto...');
   
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const ai = new GoogleGenAI({ apiKey });
 
-    // Limita o texto para não estourar o limite de tokens da IA caso a página seja gigantesca
-    const maxText = rawText.substring(0, 40000); 
+    // Limita o texto para não estourar tokens (60k chars)
+    const maxText = rawText.substring(0, 60000); 
 
     const prompt = `
 Você é um especialista em análise de leilões imobiliários no Brasil.
@@ -81,9 +119,15 @@ Os campos do JSON devem ser:
 - "city": A cidade (string, se não achar retorne null)
 - "state": O estado em sigla de 2 letras (string, ex: SP, MG. Se não achar retorne null)
 - "auctionDate": A data do leilão no formato brasileiro "DD/MM/YYYY HH:mm" (string, se não achar retorne null)
-- "propertyType": Tipo do imóvel (string: "Casa", "Apartamento", "Terreno", "Comercial", "Rural", etc. Se não tiver claro, retorne null)
+- "propertyType": Tipo do imóvel (string: "Casa", "Apartamento", "Terreno", "Comercial", "Rural", "Galpão", "Sala", "Loja", etc. Se não tiver claro, retorne null)
 - "occupationStatus": Status de ocupação (string exata: "Ocupado", "Desocupado" ou "Não informado")
 - "description": Um breve resumo descritivo do imóvel focado nas características principais (string, 1 ou 2 parágrafos)
+- "area": Área total do imóvel em m² (número flutuante, ex: 120.5. Se não achar, retorne null)
+- "bedrooms": Quantidade de quartos/dormitórios (número inteiro, se não achar retorne null)
+- "bathrooms": Quantidade de banheiros (número inteiro, se não achar retorne null)
+- "parkingSpaces": Quantidade de vagas de garagem (número inteiro, se não achar retorne null)
+- "auctionType": Tipo do leilão (string: "Judicial" ou "Extrajudicial". Se não achar, retorne null)
+- "auctioneerName": Nome do leiloeiro oficial (string, se não achar retorne null)
 
 Aqui está o texto da página de leilão:
 =========================================
@@ -91,38 +135,49 @@ ${maxText}
 =========================================
 `;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const aiText = response.text();
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+    });
+    
+    const aiText = response.text;
     
     // Limpar o retorno da IA para garantir que seja JSON válido
     const cleanJsonStr = aiText.replace(/```json/gi, '').replace(/```/gi, '').trim();
     const aiData = JSON.parse(cleanJsonStr);
 
-    console.log('[Generic Scraper] Dados extraídos com sucesso pela IA!');
+    console.log('[Generic Scraper v2] Dados extraídos com sucesso pela IA!');
 
     return {
-      title: aiData.title || pageTitle || 'Imóvel sem título',
+      title: aiData.title || metaData.ogTitle || pageTitle || 'Imóvel sem título',
       appraisalValue: aiData.appraisalValue,
       minimumBid: aiData.minimumBid,
-      coverImage: coverImage,
-      description: aiData.description,
+      coverImage: allImages[0] || null,
+      description: aiData.description || metaData.ogDescription,
       location: aiData.location,
       city: aiData.city,
       state: aiData.state,
-      auctionDate: aiData.auctionDate, // Nossa function normalizer lida com string
+      auctionDate: aiData.auctionDate,
       propertyType: aiData.propertyType || 'Imóvel',
       occupationStatus: aiData.occupationStatus || 'Não informado',
-      images: coverImage ? [coverImage] : []
+      images: allImages,
+      // Novos campos v2.0
+      area: aiData.area,
+      bedrooms: aiData.bedrooms,
+      bathrooms: aiData.bathrooms,
+      parkingSpaces: aiData.parkingSpaces,
+      auctionType: aiData.auctionType,
+      auctioneerName: aiData.auctioneerName,
     };
 
   } catch (aiError) {
     console.error(`[Generic Scraper] Erro na Inteligência Artificial:`, aiError);
-    // Se a IA falhar, retorna um objeto básico para não quebrar
+    // Se a IA falhar, retorna um objeto básico com metadados
     return {
-      title: pageTitle || 'Imóvel de Leilão',
-      coverImage: coverImage,
-      description: `Erro ao processar dados inteligentes. Texto bruto extraído: ${rawText.substring(0, 500)}...`,
+      title: metaData.ogTitle || pageTitle || 'Imóvel de Leilão',
+      coverImage: allImages[0] || metaData.ogImage || null,
+      description: metaData.ogDescription || `Texto bruto extraído: ${rawText.substring(0, 500)}...`,
+      images: allImages,
     };
   }
 }

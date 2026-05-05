@@ -119,7 +119,7 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   placeholder="Seu nome completo"
                   disabled={loading}
-                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50"
+                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm text-obsidian-950 placeholder:text-surface-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50 bg-white"
                 />
               </div>
             </div>
@@ -136,7 +136,7 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   placeholder="seu@email.com"
                   disabled={loading}
-                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50"
+                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm text-obsidian-950 placeholder:text-surface-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50 bg-white"
                 />
               </div>
             </div>
@@ -153,7 +153,7 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   placeholder="Mínimo 6 caracteres"
                   disabled={loading}
-                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50"
+                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm text-obsidian-950 placeholder:text-surface-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50 bg-white"
                 />
               </div>
               {/* Barra de força */}
@@ -181,7 +181,7 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   placeholder="Repita a senha"
                   disabled={loading}
-                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50"
+                  className="w-full pl-11 pr-4 py-3 border-2 border-surface-200 rounded-xl text-sm text-obsidian-950 placeholder:text-surface-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50 bg-white"
                 />
                 {form.confirmPassword && form.password === form.confirmPassword && (
                   <CheckCircle2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-emerald-500" />

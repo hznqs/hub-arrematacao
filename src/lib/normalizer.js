@@ -1,5 +1,5 @@
 // =============================================
-// Módulo de Normalização de Dados
+// Módulo de Normalização de Dados v2.0
 // Padroniza os dados extraídos pelo scraping
 // =============================================
 
@@ -123,6 +123,68 @@ export function parseOccupation(text) {
 }
 
 /**
+ * Converte string de área para número
+ * Ex: "120,5 m²" → 120.5, "120.5m2" → 120.5
+ * @param {string|number} areaStr
+ * @returns {number|null}
+ */
+export function parseArea(areaStr) {
+  if (areaStr === null || areaStr === undefined) return null;
+  if (typeof areaStr === 'number') return areaStr;
+
+  const str = String(areaStr);
+  // Remove "m²", "m2", "metros", e espaços extras
+  let cleaned = str
+    .replace(/m[²2]/gi, '')
+    .replace(/metros?\s*(quadrados?)?/gi, '')
+    .replace(/\s/g, '')
+    .trim();
+
+  // Formato BR: 120,50 → 120.50
+  if (cleaned.includes(',')) {
+    cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+  }
+
+  const value = parseFloat(cleaned);
+  return isNaN(value) || value <= 0 ? null : value;
+}
+
+/**
+ * Normaliza inteiro (quartos, vagas, etc)
+ * @param {string|number} val
+ * @returns {number|null}
+ */
+export function parseIntSafe(val) {
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'number') return Math.max(0, Math.floor(val));
+  const parsed = parseInt(String(val).replace(/\D/g, ''), 10);
+  return isNaN(parsed) || parsed < 0 ? null : parsed;
+}
+
+/**
+ * Normaliza array de imagens — garante array de strings válidas
+ * @param {any} images
+ * @param {string|null} coverImage - Imagem de capa (fallback)
+ * @returns {string[]}
+ */
+export function normalizeImages(images, coverImage) {
+  let result = [];
+
+  if (Array.isArray(images)) {
+    result = images.filter(img => typeof img === 'string' && img.startsWith('http'));
+  }
+
+  // Adiciona cover image se não existir no array
+  if (coverImage && typeof coverImage === 'string' && coverImage.startsWith('http')) {
+    if (!result.includes(coverImage)) {
+      result.unshift(coverImage);
+    }
+  }
+
+  return result;
+}
+
+/**
  * Normaliza todos os dados extraídos pelo scraping
  * @param {object} rawData - Dados brutos do scraping
  * @returns {object} Dados normalizados
@@ -130,19 +192,29 @@ export function parseOccupation(text) {
 export function normalizePropertyData(rawData) {
   const { city, state } = extractCityState(rawData.location);
   const auctionDate = parseDate(rawData.auctionDate);
+  const images = normalizeImages(rawData.images, rawData.coverImage || rawData.imageUrl);
 
   return {
     title: cleanHtml(rawData.title) || 'Imóvel sem título',
     location: cleanHtml(rawData.location) || null,
-    city,
-    state,
+    city: rawData.city || city,
+    state: rawData.state || state,
     description: cleanHtml(rawData.description) || null,
     appraisalValue: parseMoneyBR(rawData.appraisalValue),
     minimumBid: parseMoneyBR(rawData.minimumBid),
     auctionDate,
     auctionDateStr: rawData.auctionDate || null,
     occupationStatus: parseOccupation(rawData.occupationStatus || rawData.description),
-    imageUrl: rawData.imageUrl || rawData.coverImage || null,
+    imageUrl: images[0] || null,
     propertyType: rawData.propertyType || null,
+
+    // Novos campos v2.0
+    area: parseArea(rawData.area),
+    bedrooms: parseIntSafe(rawData.bedrooms),
+    bathrooms: parseIntSafe(rawData.bathrooms),
+    parkingSpaces: parseIntSafe(rawData.parkingSpaces),
+    auctionType: rawData.auctionType || null,
+    auctioneerName: rawData.auctioneerName || null,
+    images,
   };
 }

@@ -1,5 +1,5 @@
 // =============================================
-// Prisma Schema — Hub Arrematação
+// Prisma Schema — Hub Arrematação v2.0
 // =============================================
 
 generator client {
@@ -49,6 +49,16 @@ model Property {
   occupationStatus String?   // Ocupado / Desocupado / Não informado
   imageUrl         String?   // URL da imagem principal
   propertyType     String?   // Tipo: Casa, Apartamento, Terreno, etc.
+  
+  // Novos campos v2.0
+  area             Float?    // Área em m²
+  bedrooms         Int?      // Quartos
+  bathrooms        Int?      // Banheiros
+  parkingSpaces    Int?      // Vagas de garagem
+  auctionType      String?   // Judicial / Extrajudicial
+  auctioneerName   String?   // Nome do leiloeiro
+  images           Json?     // Array de URLs de imagens
+
   rawData          Json?     // Dados brutos do scraping (backup)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -62,7 +72,7 @@ model Property {
 }
 
 // =============================================
-// Modelo: Análise (métricas calculadas)
+// Modelo: Análise (métricas calculadas + IA)
 // =============================================
 model Analysis {
   id              String   @id @default(cuid())
@@ -71,7 +81,15 @@ model Analysis {
   estimatedROI    Float    // ROI estimado em %
   score           String   // GREEN, YELLOW, RED
   scoreLabel      String?  // Texto: "Boa Oportunidade", "Moderado", "Alto Risco"
-  notes           String?  @db.Text // Notas adicionais
+  notes           String?  @db.Text // Relatório markdown da IA
+
+  // Novos campos v2.0 — Análise IA profissional
+  aiScore         Float?   // Score 0-10 da IA
+  aiVerdict       String?  // "Comprar" / "Analisar" / "Evitar"
+  profitEstimate  Float?   // Lucro estimado em R$
+  pricePerSqMeter Float?   // Preço por m²
+  aiReportJson    Json?    // Relatório estruturado completo da IA
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

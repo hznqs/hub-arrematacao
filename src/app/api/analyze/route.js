@@ -1,7 +1,7 @@
 // =============================================
-// API Route: Analisar Imóvel
+// API Route: Analisar Imóvel v2.0
 // POST /api/analyze
-// Recebe URL → scraping → normalização → cálculos → salva no banco
+// Recebe URL → scraping → normalização → cálculos → IA → salva no banco
 // =============================================
 
 import { NextResponse } from 'next/server';
@@ -67,13 +67,14 @@ export async function POST(request) {
     // ========================================
     const metrics = analyzeProperty(
       normalizedData.appraisalValue,
-      normalizedData.minimumBid
+      normalizedData.minimumBid,
+      normalizedData.area
     );
 
     // ========================================
     // 4. CONSULTORIA IA — Gera o parecer com Gemini
     // ========================================
-    const expertReport = await generateExpertReport(normalizedData);
+    const expertResult = await generateExpertReport(normalizedData, metrics);
 
     // ========================================
     // 5. PERSISTÊNCIA — Salva no banco
@@ -95,11 +96,19 @@ export async function POST(request) {
         occupationStatus: normalizedData.occupationStatus,
         imageUrl: normalizedData.imageUrl,
         propertyType: normalizedData.propertyType,
+        // Novos campos v2.0
+        area: normalizedData.area,
+        bedrooms: normalizedData.bedrooms,
+        bathrooms: normalizedData.bathrooms,
+        parkingSpaces: normalizedData.parkingSpaces,
+        auctionType: normalizedData.auctionType,
+        auctioneerName: normalizedData.auctioneerName,
+        images: normalizedData.images,
         rawData: rawData,
       },
     });
 
-    // Cria a análise associada
+    // Cria a análise associada com dados da IA
     const analysis = await prisma.analysis.create({
       data: {
         propertyId: property.id,
@@ -107,7 +116,13 @@ export async function POST(request) {
         estimatedROI: metrics.estimatedROI,
         score: metrics.score,
         scoreLabel: metrics.scoreLabel,
-        notes: expertReport,
+        notes: expertResult.markdown,
+        // Novos campos v2.0
+        aiScore: expertResult.structured?.score || null,
+        aiVerdict: expertResult.structured?.verdict || null,
+        profitEstimate: expertResult.structured?.profitEstimate || metrics.estimatedProfit || null,
+        pricePerSqMeter: metrics.pricePerSqMeter || null,
+        aiReportJson: expertResult.structured || null,
       },
     });
 

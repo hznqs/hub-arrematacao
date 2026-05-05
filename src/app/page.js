@@ -1,155 +1,171 @@
 'use client';
 
-// =============================================
-// Página Inicial — Landing / Redirect
-// =============================================
-
-import { useSession } from 'next-auth/react';
+import React, { useState } from 'react';
+import { Search, Zap, Shield, TrendingUp, ArrowRight, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-import { Gavel, ArrowRight, TrendingDown, BarChart3, Shield } from 'lucide-react';
 import Link from 'next/link';
 
-export default function HomePage() {
-  const { data: session, status } = useSession();
+export default function LandingPage() {
+  const [url, setUrl] = useState('');
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  // Redireciona para dashboard se já estiver logado
-  useEffect(() => {
-    if (status === 'authenticated') {
-      router.push('/dashboard');
-    }
-  }, [status, router]);
+  const handleAnalyze = async (e) => {
+    e.preventDefault();
+    if (!url) return;
+    
+    setLoading(true);
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      
+      const data = await res.json();
+      if (res.status === 401) {
+        router.push('/login?callbackUrl=' + encodeURIComponent('/?url=' + url));
+        return;
+      }
 
-  if (status === 'loading') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-50">
-        <div className="w-8 h-8 rounded-full border-2 border-surface-200 border-t-brand-500 animate-spin" />
-      </div>
-    );
-  }
+      if (data.property?.id) {
+        router.push(`/property/${data.property.id}`);
+      } else {
+        alert(data.error || 'Erro ao analisar');
+      }
+    } catch (err) {
+      alert('Erro de conexão');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-surface-50 via-white to-brand-50">
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 glass border-b border-surface-200/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-md">
-                <Gavel className="w-5 h-5 text-white" />
+    <div className="min-h-screen bg-obsidian-950 text-white selection:bg-brand-500">
+      {/* Background Orbs */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-brand-500/10 rounded-full blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-emerald-500/5 rounded-full blur-[120px]" />
+      </div>
+
+      {/* Navigation */}
+      <nav className="relative z-10 flex items-center justify-between px-8 py-6 max-w-7xl mx-auto">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-brand-500 rounded-lg rotate-12 flex items-center justify-center shadow-[0_0_20px_rgba(217,139,30,0.5)]">
+            <Zap className="w-5 h-5 text-obsidian-950 fill-current" />
+          </div>
+          <span className="text-xl font-bold tracking-tighter">HUB<span className="text-brand-500">ARREMATAÇÃO</span></span>
+        </div>
+        <div className="hidden md:flex items-center gap-8 text-sm font-medium text-white/60">
+          <Link href="#features" className="hover:text-white transition-colors">Como funciona</Link>
+          <Link href="/pricing" className="hover:text-white transition-colors">Preços</Link>
+          <Link href="/support" className="hover:text-white transition-colors">Suporte</Link>
+          <Link href="/login">
+            <button className="glass-button text-white">Entrar</button>
+          </Link>
+        </div>
+      </nav>
+
+      {/* Hero Section */}
+      <main className="relative z-10 max-w-7xl mx-auto px-8 pt-20 pb-32">
+        <div className="max-w-4xl">
+          <div className="stagger-item" style={{ animationDelay: '0.1s' }}>
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/10 border border-brand-500/20 text-brand-400 text-xs font-bold uppercase tracking-widest mb-6">
+              <Zap className="w-3 h-3" /> Inteligência Imobiliária de Elite
+            </span>
+          </div>
+          
+          <h1 className="text-6xl md:text-8xl font-bold tracking-tighter mb-8 leading-[0.9] stagger-item" style={{ animationDelay: '0.2s' }}>
+            Transforme dados de <br />
+            <span className="brand-gradient-text">leilão em lucro real.</span>
+          </h1>
+          
+          <p className="text-xl text-white/50 max-w-2xl mb-12 leading-relaxed stagger-item" style={{ animationDelay: '0.3s' }}>
+            Cole o link de qualquer site de leilão. Nossa IA extrai, analisa riscos e calcula o ROI em segundos. A decisão mais inteligente da sua carteira.
+          </p>
+
+          {/* Input Box */}
+          <form onSubmit={handleAnalyze} className="relative max-w-2xl stagger-item" style={{ animationDelay: '0.4s' }}>
+            <div className="relative group">
+              <div className="absolute -inset-1 bg-gradient-to-r from-brand-500 to-emerald-500 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
+              <div className="relative flex items-center bg-obsidian-900 border border-white/10 rounded-2xl p-2 pl-6 shadow-2xl">
+                <Search className="w-5 h-5 text-white/30" />
+                <input 
+                  type="text" 
+                  placeholder="Cole o link do leilão aqui..." 
+                  className="flex-1 bg-transparent border-none outline-none px-4 py-3 text-white placeholder:text-white/20"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+                <button 
+                  disabled={loading}
+                  className="bg-brand-500 hover:bg-brand-600 disabled:bg-brand-800 text-obsidian-950 font-bold px-8 py-3 rounded-xl transition-all flex items-center gap-2"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Analisando...
+                    </>
+                  ) : (
+                    <>
+                      Analisar Agora
+                      <ArrowRight className="w-5 h-5" />
+                    </>
+                  )}
+                </button>
               </div>
-              <span className="text-lg font-bold text-surface-900">Hub Arrematação</span>
             </div>
-            <div className="flex items-center gap-3">
-              <Link
-                href="/login"
-                className="px-4 py-2 text-sm font-medium text-surface-600 hover:text-surface-900 transition-colors"
-              >
-                Entrar
-              </Link>
-              <Link
-                href="/register"
-                className="px-5 py-2.5 bg-gradient-to-r from-brand-600 to-brand-700 text-white text-sm font-semibold rounded-xl hover:from-brand-700 hover:to-brand-800 transition-all shadow-md hover:shadow-lg"
-              >
-                Criar Conta
-              </Link>
+            <p className="mt-4 text-[10px] text-white/30 uppercase tracking-[0.2em] font-medium px-2">
+              Suporta: Mega Leilões, Zuk, Sodré Santoro, e +100 sites via IA.
+            </p>
+          </form>
+        </div>
+
+        {/* Bento Grid Features */}
+        <div id="features" className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-32 stagger-item" style={{ animationDelay: '0.6s' }}>
+          <div className="bento-item group hover:border-brand-500/30 transition-all">
+            <div className="p-3 bg-brand-500/10 rounded-xl w-fit mb-6">
+              <Zap className="w-6 h-6 text-brand-500" />
             </div>
+            <h3 className="text-xl font-bold mb-3">Scraping Universal</h3>
+            <p className="text-white/40 text-sm leading-relaxed">
+              Detectamos automaticamente endereço, valor, fotos e metragem de qualquer site de leilão do Brasil.
+            </p>
+          </div>
+          
+          <div className="bento-item group hover:border-emerald-500/30 transition-all">
+            <div className="p-3 bg-emerald-500/10 rounded-xl w-fit mb-6">
+              <TrendingUp className="w-6 h-6 text-emerald-500" />
+            </div>
+            <h3 className="text-xl font-bold mb-3">Simulador de ROI</h3>
+            <p className="text-white/40 text-sm leading-relaxed">
+              Cálculos precisos de lucro líquido considerando ITBI, registro, comissão e reformas.
+            </p>
+          </div>
+
+          <div className="bento-item group hover:border-blue-500/30 transition-all">
+            <div className="p-3 bg-blue-500/10 rounded-xl w-fit mb-6">
+              <Shield className="w-6 h-6 text-blue-500" />
+            </div>
+            <h3 className="text-xl font-bold mb-3">Auditoria de Risco</h3>
+            <p className="text-white/40 text-sm leading-relaxed">
+              Nossa IA de elite analisa o status de ocupação e riscos jurídicos para garantir sua segurança.
+            </p>
           </div>
         </div>
-      </header>
-
-      {/* Hero */}
-      <main className="pt-16">
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-32">
-          <div className="text-center max-w-4xl mx-auto">
-            {/* Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-sm font-medium mb-8 animate-fade-in">
-              <span className="w-2 h-2 rounded-full bg-brand-500 animate-pulse" />
-              Plataforma de Análise de Leilões
-            </div>
-
-            {/* Título */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-surface-900 mb-6 leading-tight animate-slide-up">
-              Analise imóveis de leilão com{' '}
-              <span className="text-gradient">inteligência</span>
-            </h1>
-
-            {/* Descrição */}
-            <p className="text-lg sm:text-xl text-surface-500 mb-10 max-w-2xl mx-auto leading-relaxed animate-slide-up" style={{ animationDelay: '100ms' }}>
-              Cole um link de imóvel em leilão e obtenha automaticamente métricas de
-              desconto, ROI estimado e classificação de oportunidade.
-            </p>
-
-            {/* CTA */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-slide-up" style={{ animationDelay: '200ms' }}>
-              <Link
-                href="/register"
-                className="group w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-brand-600 to-brand-700 text-white font-semibold rounded-2xl hover:from-brand-700 hover:to-brand-800 transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
-              >
-                Começar Agora — Grátis
-                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </Link>
-              <Link
-                href="/login"
-                className="w-full sm:w-auto px-8 py-4 border-2 border-surface-200 text-surface-700 font-semibold rounded-2xl hover:border-brand-300 hover:text-brand-700 transition-all flex items-center justify-center"
-              >
-                Já tenho conta
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* Features */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                icon: TrendingDown,
-                title: 'Cálculo de Desconto',
-                desc: 'Calcula automaticamente o percentual de desconto entre o valor de avaliação e o lance mínimo.',
-                color: 'from-emerald-500 to-emerald-600',
-                bg: 'bg-emerald-50',
-              },
-              {
-                icon: BarChart3,
-                title: 'ROI Estimado',
-                desc: 'Estima o retorno sobre investimento considerando custos adicionais como ITBI e cartório.',
-                color: 'from-violet-500 to-violet-600',
-                bg: 'bg-violet-50',
-              },
-              {
-                icon: Shield,
-                title: 'Score de Oportunidade',
-                desc: 'Classifica cada imóvel como verde (boa oportunidade), amarelo (moderado) ou vermelho (alto risco).',
-                color: 'from-amber-500 to-amber-600',
-                bg: 'bg-amber-50',
-              },
-            ].map((feature, i) => {
-              const Icon = feature.icon;
-              return (
-                <div
-                  key={feature.title}
-                  className="bg-white rounded-2xl border border-surface-200 p-8 hover:shadow-card-hover transition-all duration-300 animate-slide-up"
-                  style={{ animationDelay: `${(i + 1) * 150}ms` }}
-                >
-                  <div className={`w-12 h-12 rounded-2xl ${feature.bg} flex items-center justify-center mb-5`}>
-                    <Icon className={`w-6 h-6 bg-gradient-to-br ${feature.color} bg-clip-text`} style={{ color: feature.color.includes('emerald') ? '#10b981' : feature.color.includes('violet') ? '#8b5cf6' : '#f59e0b' }} />
-                  </div>
-                  <h3 className="text-lg font-bold text-surface-900 mb-2">{feature.title}</h3>
-                  <p className="text-sm text-surface-500 leading-relaxed">{feature.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-surface-200 py-8 text-center">
-        <p className="text-sm text-surface-400">
-          © {new Date().getFullYear()} Hub Arrematação. Análise inteligente de leilões.
-        </p>
+      <footer className="border-t border-white/5 py-12 px-8">
+        <div className="max-w-7xl mx-auto flex flex-col md:row justify-between items-center gap-8">
+          <div className="flex items-center gap-2 opacity-50">
+            <div className="w-5 h-5 bg-white rounded flex items-center justify-center">
+              <Zap className="w-3 h-3 text-obsidian-950 fill-current" />
+            </div>
+            <span className="text-sm font-bold tracking-tighter">HUB ARREMATAÇÃO</span>
+          </div>
+          <p className="text-xs text-white/20">© 2024 Hub Arrematação - Inteligência de Investimento. Todos os direitos reservados.</p>
+        </div>
       </footer>
     </div>
   );

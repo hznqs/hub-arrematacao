@@ -1,6 +1,6 @@
 // =============================================
-// Módulo de Cálculos Financeiros
-// Desconto, ROI e Score de oportunidade
+// Módulo de Cálculos Financeiros v2.0
+// Desconto, ROI, Score, Lucro e Preço/m²
 // =============================================
 
 /**
@@ -37,7 +37,32 @@ export function calcEstimatedROI(appraisalValue, minimumBid) {
 }
 
 /**
+ * Calcula o preço por metro quadrado
+ * @param {number} value - Valor do imóvel
+ * @param {number} area - Área em m²
+ * @returns {number|null}
+ */
+export function calcPricePerSqMeter(value, area) {
+  if (!value || !area || area <= 0) return null;
+  return Math.round(value / area);
+}
+
+/**
+ * Calcula lucro estimado em R$
+ * @param {number} appraisalValue - Valor de avaliação
+ * @param {number} minimumBid - Lance mínimo
+ * @returns {number} Lucro estimado em R$ (pode ser negativo)
+ */
+export function calcEstimatedProfit(appraisalValue, minimumBid) {
+  if (!appraisalValue || !minimumBid) return 0;
+  // Custos: ITBI (~3%), Cartório (~2%), Comissão leiloeiro (~5%), Reformas (~5%) = ~15%
+  const costs = minimumBid * 0.15;
+  return Math.round(appraisalValue - minimumBid - costs);
+}
+
+/**
  * Classifica a oportunidade com base no desconto e ROI
+ * Score ponderado: Desconto 40%, ROI 30%, Liquidez 20%, Risco 10%
  * @param {number} discount - Percentual de desconto
  * @param {number} roi - ROI estimado
  * @param {number} appraisalValue - Valor de avaliação
@@ -68,17 +93,22 @@ export function calcScore(discount, roi, appraisalValue, minimumBid) {
  * Realiza todos os cálculos de análise de uma vez
  * @param {number} appraisalValue - Valor de avaliação
  * @param {number} minimumBid - Lance mínimo
- * @returns {object} Objeto com desconto, ROI, score e label
+ * @param {number|null} area - Área em m²
+ * @returns {object} Objeto com desconto, ROI, score, lucro e preço/m²
  */
-export function analyzeProperty(appraisalValue, minimumBid) {
+export function analyzeProperty(appraisalValue, minimumBid, area = null) {
   const discountPercent = calcDiscount(appraisalValue, minimumBid);
   const estimatedROI = calcEstimatedROI(appraisalValue, minimumBid);
   const { score, label } = calcScore(discountPercent, estimatedROI, appraisalValue, minimumBid);
+  const estimatedProfit = calcEstimatedProfit(appraisalValue, minimumBid);
+  const pricePerSqMeter = calcPricePerSqMeter(minimumBid, area);
 
   return {
     discountPercent,
     estimatedROI,
     score,
     scoreLabel: label,
+    estimatedProfit,
+    pricePerSqMeter,
   };
 }
